@@ -1357,11 +1357,15 @@ try{
 setLoading(true);
 apiGet("getPlayers", function(res){
   if(res.players && res.players.length){
+    // الـ Sheet فيه بيانات — استخدمها وحدّث الـ cache
     db=res.players;
+    try{localStorage.setItem("snb-db-cache",JSON.stringify(db))}catch(e){}
   } else if(!db.length){
+    // الـ Sheet فاضي والـ cache فاضي — استخدم الـ default وارفعه
     db=DEFAULT_DB.map(function(x){return Object.assign({},x)});
-    saveDB(); // ارفع الـ default للـ Sheet أول مرة
+    saveDB();
   }
+  // لو الـ Sheet رجع خطأ أو فاضي بس الـ cache موجود — نفضل على الـ cache (مش بنعمل حاجة)
   renderDB(); renderChips();
 
   // بعدين الغياب
