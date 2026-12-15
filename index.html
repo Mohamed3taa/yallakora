@@ -1446,9 +1446,24 @@ function renderRateWho(){
 $("rate-start-btn").addEventListener("click",function(){
   var idx=parseInt($("rate-who").value);
   if(isNaN(idx)||$("rate-who").value===""){ alert("اختار اسمك الأول."); return; }
+
+  // فحص إن الشخص ده ما قيّمش الأسبوع ده
+  var raterKey="snb-rated-"+db[idx].id;
+  var lastRated=localStorage.getItem(raterKey);
+  if(lastRated){
+    var daysSince=(Date.now()-parseInt(lastRated))/(1000*60*60*24);
+    if(daysSince<7){
+      var daysLeft=Math.ceil(7-daysSince);
+      $("rate-toast").textContent="⏳ "+db[idx].name+" قيّم الأسبوع ده — ينفع تقيّم تاني بعد "+daysLeft+" يوم.";
+      $("rate-form").style.display="none";
+      return;
+    }
+  }
+
   currentRaterIdx=idx;
   rateValues={};
   $("rate-rater-name").textContent="أنت: "+db[idx].name+" — قيّم التانيين";
+  $("rate-toast").textContent="";
   renderRateForm();
   $("rate-form").style.display="block";
 });
@@ -1492,14 +1507,30 @@ function renderRateForm(){
 
 $("rate-submit-btn").addEventListener("click",function(){
   if(!Object.keys(rateValues).length){ $("rate-toast").textContent="قيّم لاعب واحد على الأقل."; return; }
+
+  // فحص إن الشخص ده ما قيّمش الأسبوع ده
+  var raterKey="snb-rated-"+db[currentRaterIdx].id;
+  var lastRated=localStorage.getItem(raterKey);
+  if(lastRated){
+    var daysSince=(Date.now()-parseInt(lastRated))/(1000*60*60*24);
+    if(daysSince<7){
+      var daysLeft=Math.ceil(7-daysSince);
+      $("rate-toast").textContent="⏳ قيّمت الأسبوع ده — ينفع تقيّم تاني بعد "+daysLeft+" يوم.";
+      return;
+    }
+  }
+
   Object.keys(rateValues).forEach(function(pid){
     var pl=db.find(function(p){return p.id===pid}); if(!pl) return;
-    var newScore=rateValues[pid]*2; // 1 نجمة=2، 5 نجوم=10
-    // متوسط مرجّح — التقييم الجديد وزنه 30%
+    var newScore=rateValues[pid]*2;
     pl.rating=Math.round((pl.rating*0.7 + newScore*0.3)*100)/100;
   });
+
+  // احفظ وقت التقييم
+  localStorage.setItem(raterKey, Date.now().toString());
+
   saveDB(); renderDB();
-  $("rate-toast").textContent="✅ اتحفظت تقييماتك — شكراً!";
+  $("rate-toast").textContent="✅ اتحفظت تقييماتك — تقدر تقيّم تاني بعد أسبوع!";
   $("rate-form").style.display="none";
   currentRaterIdx=null; rateValues={};
   renderRateWho();
