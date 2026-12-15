@@ -208,6 +208,7 @@ button:active{transform:scale(.96)}
   object-fit:cover;flex-shrink:0;
   border:2px solid var(--line);
 }
+.pl-rank-placeholder{width:38px;height:38px;flex-shrink:0}
 .pl-info{flex:1;min-width:0}
 .pl-name{font-weight:700;font-size:.95rem}
 .pl-meta{color:var(--muted);font-size:.8rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -671,7 +672,7 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
     </div>
     <div class="fi">
       <label for="edit-photo">رابط صورة اللاعب (اختياري)</label>
-      <input id="edit-photo" type="url" placeholder="https://...">
+      <input id="edit-photo" type="text" placeholder="https://...">
     </div>
     <div class="row">
       <button class="btn-green" id="edit-save-btn" type="button" style="flex:1">حفظ</button>
@@ -840,7 +841,7 @@ function renderDB(){
     item.innerHTML=
       '<div class="pl-rank">'+(idx+1)+'</div>'+
       (pl.photo
-        ? '<img src="'+esc(pl.photo)+'" class="pl-photo" onerror="this.style.display=\'none\'">'
+        ? '<img src="'+esc(pl.photo)+'" class="pl-photo" onerror="this.onerror=null;this.src=\'\';this.className=\'pl-rank-placeholder\'">'
         : '<div class="pl-rank-placeholder"></div>')+
       '<div class="pl-info">'+
         '<div class="pl-name">'+esc(pl.name)+'</div>'+
@@ -882,7 +883,7 @@ function addPlayer(){
   var rating=parseFloat($("new-rating").value)||7;
   var pos=$("new-pos").value||"all";
   var note=$("new-note").value.trim();
-  db.push({id:uid(),name:name,pos:pos,rating:rating,pos2:"",rating2:null,note:note});
+  db.push({id:uid(),name:name,pos:pos,rating:rating,pos2:"",rating2:null,note:note,photo:""});
   saveDB(); renderDB();
   $("new-name").value=""; $("new-rating").value=""; $("new-note").value="";
   $("new-name").focus();
