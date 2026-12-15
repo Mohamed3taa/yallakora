@@ -487,6 +487,12 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 .star:active{transform:scale(.85)}
 .star.on{filter:drop-shadow(0 0 4px rgba(251,191,36,.6))}
 
+/* ===== MOTM ===== */
+.motm-player{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s;margin-bottom:7px}
+.motm-player:hover,.motm-player.selected{border-color:var(--pitch);box-shadow:0 0 0 2px rgba(34,160,90,.2)}
+.motm-player.selected{background:rgba(34,160,90,.08)}
+.motm-votes{font-size:.8rem;color:var(--muted);font-weight:600;margin-right:auto;flex-shrink:0}
+
 
 
 
@@ -639,6 +645,26 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 </div>
 
 
+
+<!-- ========== MODAL: MOTM ========== -->
+<div class="modal-bg" id="motm-modal" hidden>
+  <div class="modal pop">
+    <h2>⭐ رجل المباراة</h2>
+    <p class="hint" id="motm-hint">اختار اسمك الأول عشان تصوّت.</p>
+    <div class="fi" style="margin-bottom:4px">
+      <label for="motm-voter">أنت مين؟</label>
+      <select id="motm-voter" style="width:100%">
+        <option value="">— اختار اسمك —</option>
+      </select>
+    </div>
+    <p class="hint" style="margin-top:8px">صوّت لأحسن لاعب في الماتش:</p>
+    <div id="motm-players" class="pl-list" style="max-height:280px;overflow-y:auto"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn-ghost" id="motm-cancel-btn" type="button" style="flex:1">إغلاق</button>
+    </div>
+    <p class="toast" id="motm-toast" role="status" style="text-align:center"></p>
+  </div>
+</div>
 
 <!-- ========== MODAL: PHOTO LIGHTBOX ========== -->
 <div class="modal-bg" id="photo-modal" hidden>
@@ -1257,13 +1283,16 @@ $("rm-save-btn").addEventListener("click",function(){
     id:matchUid(),
     date:new Date().toLocaleDateString("ar-EG"),
     teamA:last.A.slice(), teamB:last.B.slice(),
-    scoreA:sA, scoreB:sB
+    scoreA:sA, scoreB:sB,
+    motm:null, votes:{}
   });
   saveMatches();
   $("result-modal").hidden=true;
   unlockScroll();
   $("toast").textContent="✅ اتسجلت النتيجة "+sA+"-"+sB;
   renderMatches();
+  // افتح تصويت رجل المباراة
+  openMotmModal(matches[0]);
 });
 
 function renderMatches(){
@@ -1288,8 +1317,17 @@ function renderMatches(){
       '<span class="match-winner-badge '+wClass+'">'+
         (m.scoreA===m.scoreB?"🤝 تعادل":"🏆 فاز "+esc(winner))+
       '</span>'+
+      (m.motm ? ' <span class="match-winner-badge" style="background:linear-gradient(135deg,#B8860B,#FFD700);color:#000;margin-right:4px">⭐ '+esc(idToName(m.motm))+'</span>' : '')+
+      ' <button class="btn-ghost btn-sm" data-mvote="'+m.id+'" style="margin-right:4px">🗳️ صوّت</button>'+
       ' <button class="btn-red btn-sm" data-mid="'+m.id+'" style="margin-right:6px">حذف</button>';
     list.appendChild(el);
+  });
+  list.querySelectorAll("[data-mvote]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var mid=btn.dataset.mvote;
+      var m=matches.find(function(x){return x.id===mid});
+      if(m) openMotmModal(m);
+    });
   });
   list.querySelectorAll("[data-mid]").forEach(function(btn){
     btn.addEventListener("click",function(){
@@ -1426,8 +1464,89 @@ $("img-btn").addEventListener("click",function(){
 
 
 /* ============================================================
-   RATING SYSTEM
+   MAN OF THE MATCH (MOTM)
 ============================================================ */
+var motmCurrentMatch=null;
+
+function openMotmModal(m){
+  motmCurrentMatch=m;
+  if(!m.votes) m.votes={};
+  // ملئ قايمة المصوتين
+  var sel=$("motm-voter");
+  sel.innerHTML='<option value="">— اختار اسمك —</option>';
+  var allPlayers=m.teamA.concat(m.teamB);
+  allPlayers.forEach(function(id){
+    var opt=document.createElement("option");
+    opt.value=id; opt.textContent=idToName(id);
+    sel.appendChild(opt);
+  });
+  renderMotmPlayers(m);
+  $("motm-toast").textContent="";
+  $("motm-modal").hidden=false;
+  lockScroll();
+}
+
+function renderMotmPlayers(m){
+  var allPlayers=m.teamA.concat(m.teamB);
+  var container=$("motm-players"); container.innerHTML="";
+  // احسب عدد الأصوات لكل لاعب
+  var voteCounts={};
+  Object.values(m.votes||{}).forEach(function(pid){ voteCounts[pid]=(voteCounts[pid]||0)+1; });
+  var totalVotes=Object.keys(m.votes||{}).length;
+  allPlayers.forEach(function(id){
+    var pl=db.find(function(p){return p.id===id});
+    var name=pl?pl.name:id;
+    var photo=pl&&pl.photo?pl.photo:"";
+    var vCount=voteCounts[id]||0;
+    var pct=totalVotes?Math.round(vCount/totalVotes*100):0;
+    var isMotm=m.motm===id;
+    var div=document.createElement("div");
+    div.className="motm-player"+(isMotm?" selected":"");
+    div.dataset.pid=id;
+    div.innerHTML=
+      (photo?'<img src="'+esc(photo)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--line);flex-shrink:0">'  :'')+
+      '<div class="pl-info"><div class="pl-name">'+(isMotm?"⭐ ":"")+esc(name)+'</div>'+
+      (totalVotes?'<div style="background:var(--line);border-radius:4px;height:5px;margin-top:4px"><div style="background:var(--pitch);height:5px;border-radius:4px;width:'+pct+'%"></div></div>':'')+
+      '</div>'+
+      '<span class="motm-votes">'+vCount+' صوت</span>';
+    div.addEventListener("click",function(){ castMotmVote(id); });
+    container.appendChild(div);
+  });
+}
+
+function castMotmVote(candidateId){
+  var m=motmCurrentMatch; if(!m) return;
+  var voterId=$("motm-voter").value;
+  if(!voterId){ $("motm-toast").textContent="اختار اسمك الأول."; return; }
+  if(voterId===candidateId){ $("motm-toast").textContent="مينفعش تصوت لنفسك 😄"; return; }
+  // فحص لو صوّت قبل كده في الماتش ده
+  var voteKey="snb-motm-"+m.id;
+  var alreadyVoted=localStorage.getItem(voteKey);
+  if(alreadyVoted===voterId){ $("motm-toast").textContent="صوّتت قبل كده في الماتش ده."; return; }
+  if(!m.votes) m.votes={};
+  // لو صوّت لحد تاني قبل كده، شيل صوته القديم
+  if(alreadyVoted && m.votes[alreadyVoted]){
+    delete m.votes[alreadyVoted];
+  }
+  m.votes[voterId]=candidateId;
+  localStorage.setItem(voteKey, voterId);
+  // احسب رجل المباراة
+  var counts={};
+  Object.values(m.votes).forEach(function(pid){ counts[pid]=(counts[pid]||0)+1; });
+  var maxVotes=0, motmId=null;
+  Object.keys(counts).forEach(function(pid){ if(counts[pid]>maxVotes){ maxVotes=counts[pid]; motmId=pid; } });
+  m.motm=motmId;
+  // احفظ في الـ matches
+  apiPost({action:"updateMotm", matchId:m.id, votes:m.votes, motm:m.motm});
+  renderMotmPlayers(m);
+  renderMatches();
+  $("motm-toast").textContent="✅ تم تسجيل صوتك!";
+}
+
+$("motm-cancel-btn").addEventListener("click",function(){ $("motm-modal").hidden=true; unlockScroll(); motmCurrentMatch=null; });
+$("motm-modal").addEventListener("click",function(e){ if(e.target===$("motm-modal")){ $("motm-modal").hidden=true; unlockScroll(); motmCurrentMatch=null; } });
+
+
 var currentRaterIdx=null;
 var rateValues={};
 

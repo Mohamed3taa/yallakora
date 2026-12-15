@@ -33,6 +33,7 @@ function doPost(e) {
     if (action === "saveMatch")    return respond(saveMatch(ss, data.match));
     if (action === "deleteMatch")  return respond(deleteMatch(ss, data.id));
     if (action === "clearMatches") return respond(clearMatches(ss));
+    if (action === "updateMotm")   return respond(updateMotm(ss, data.matchId, data.votes, data.motm));
     return respond({ error: "unknown action: " + action });
   } catch(err) {
     return respond({ error: err.toString() });
@@ -119,18 +120,22 @@ function getMatches(ss) {
   var sheet = ss.getSheetByName("matches");
   var lastRow = sheet.getLastRow();
   if (!lastRow) return { matches: [] };
-  var rows = sheet.getRange(1, 1, lastRow, 6).getValues();
+  var rows = sheet.getRange(1, 1, lastRow, 8).getValues();
   var matches = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
     if (!r[0]) continue;
+    var votes={};
+    try{ if(r[6]) votes=JSON.parse(r[6]); }catch(e){}
     matches.push({
       id:     String(r[0]),
       date:   String(r[1]),
       teamA:  r[2] ? String(r[2]).split(",") : [],
       teamB:  r[3] ? String(r[3]).split(",") : [],
       scoreA: parseInt(r[4]) || 0,
-      scoreB: parseInt(r[5]) || 0
+      scoreB: parseInt(r[5]) || 0,
+      votes:  votes,
+      motm:   String(r[7]||"")
     });
   }
   return { matches: matches };
@@ -171,4 +176,20 @@ function clearMatches(ss) {
   var sheet = ss.getSheetByName("matches");
   sheet.clearContents();
   return { ok: true };
+}
+
+function updateMotm(ss, matchId, votes, motm) {
+  var sheet = ss.getSheetByName("matches");
+  var lastRow = sheet.getLastRow();
+  if (!lastRow) return { ok: false };
+  var ids = sheet.getRange(1, 1, lastRow, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(matchId)) {
+      // العمود 7 للـ votes، العمود 8 للـ motm
+      sheet.getRange(i+1, 7).setValue(JSON.stringify(votes||{}));
+      sheet.getRange(i+1, 8).setValue(motm||"");
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: "not found" };
 }
