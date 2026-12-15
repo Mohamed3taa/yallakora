@@ -479,6 +479,14 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 .win-b{background:linear-gradient(135deg,#0D4A90,#1E72D4);color:#fff}
 .win-draw{background:var(--line);color:var(--text)}
 
+/* ===== RATING STARS ===== */
+.star-row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);margin-bottom:8px}
+.star-row .pl-info{flex:1;min-width:0}
+.stars{display:flex;gap:4px;flex-shrink:0}
+.star{font-size:1.6rem;cursor:pointer;line-height:1;transition:transform .1s;-webkit-tap-highlight-color:transparent;user-select:none}
+.star:active{transform:scale(.85)}
+.star.on{filter:drop-shadow(0 0 4px rgba(251,191,36,.6))}
+
 
 
 
@@ -503,6 +511,7 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
   <button class="tab-btn active" id="tab-db" type="button" onclick="showTab('db')">👥 اللاعبين</button>
   <button class="tab-btn" id="tab-match" type="button" onclick="showTab('match')">⚽ الماتش</button>
   <button class="tab-btn" id="tab-league" type="button" onclick="showTab('league')">🏆 الجدول</button>
+  <button class="tab-btn" id="tab-rate" type="button" onclick="showTab('rate')">⭐ قيّم</button>
 </div>
 <div id="loading-bar" style="display:none;background:linear-gradient(90deg,var(--pitch),var(--pitch-mid));height:3px;position:sticky;top:52px;z-index:9;animation:shimmerBar 1.2s linear infinite;background-size:200% 100%"></div>
 
@@ -593,6 +602,24 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
     <button class="btn-green btn-full" id="save-result-btn" type="button">📊 سجّل نتيجة الماتش ده</button>
   </div>
 
+</div>
+
+<!-- ========== PAGE: RATE ========== -->
+<div class="page" id="page-rate">
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">اختار اسمك الأول</div>
+    <p class="hint">اختار اسمك عشان تقيّم التانيين — مش هتقدر تقيّم نفسك.</p>
+    <select id="rate-who" style="width:100%;font-size:1rem">
+      <option value="">— اختار اسمك —</option>
+    </select>
+    <button class="btn-green btn-full" id="rate-start-btn" type="button" style="margin-top:12px">ابدأ التقييم</button>
+  </div>
+  <div id="rate-form" style="display:none">
+    <p class="hint" id="rate-rater-name" style="font-weight:700;color:var(--pitch);font-size:1rem;margin-bottom:12px"></p>
+    <div id="rate-list" class="pl-list"></div>
+    <button class="btn-green btn-full" id="rate-submit-btn" type="button" style="margin-top:16px">💾 احفظ التقييمات</button>
+    <p class="toast" id="rate-toast" role="status" style="text-align:center"></p>
+  </div>
 </div>
 
 <!-- ========== PAGE: LEAGUE ========== -->
@@ -841,6 +868,7 @@ window.showTab=function(tab){
   $("tab-"+tab).classList.add("active");
   if(tab==="match") renderChips();
   if(tab==="league"){ renderMatches(); }
+  if(tab==="rate"){ renderRateWho(); }
 };
 
 /* ============================================================
@@ -1396,6 +1424,86 @@ $("img-btn").addEventListener("click",function(){
   }
 });
 
+
+/* ============================================================
+   RATING SYSTEM
+============================================================ */
+var currentRaterIdx=null;
+var rateValues={};
+
+function renderRateWho(){
+  var sel=$("rate-who");
+  sel.innerHTML='<option value="">— اختار اسمك —</option>';
+  db.forEach(function(pl,i){
+    var opt=document.createElement("option");
+    opt.value=i; opt.textContent=pl.name;
+    sel.appendChild(opt);
+  });
+  $("rate-form").style.display="none";
+  $("rate-toast").textContent="";
+}
+
+$("rate-start-btn").addEventListener("click",function(){
+  var idx=parseInt($("rate-who").value);
+  if(isNaN(idx)||$("rate-who").value===""){ alert("اختار اسمك الأول."); return; }
+  currentRaterIdx=idx;
+  rateValues={};
+  $("rate-rater-name").textContent="أنت: "+db[idx].name+" — قيّم التانيين";
+  renderRateForm();
+  $("rate-form").style.display="block";
+});
+
+function renderRateForm(){
+  var list=$("rate-list"); list.innerHTML="";
+  db.forEach(function(pl,i){
+    if(i===currentRaterIdx) return;
+    var row=document.createElement("div");
+    row.className="star-row";
+    var starsHtml="";
+    for(var s=1;s<=5;s++){
+      starsHtml+='<span class="star" data-pid="'+pl.id+'" data-val="'+s+'">☆</span>';
+    }
+    var photoHtml=pl.photo
+      ? '<img src="'+esc(pl.photo)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--line);flex-shrink:0">'
+      : '';
+    row.innerHTML=
+      photoHtml+
+      '<div class="pl-info">'+
+        '<div class="pl-name">'+esc(pl.name)+'</div>'+
+        '<div class="pl-meta">تقييم حالي: '+pl.rating+'</div>'+
+      '</div>'+
+      '<div class="stars" id="stars-'+pl.id+'">'+starsHtml+'</div>';
+    list.appendChild(row);
+  });
+  list.querySelectorAll(".star").forEach(function(star){
+    star.addEventListener("click",function(){
+      var pid=star.dataset.pid;
+      var val=parseInt(star.dataset.val);
+      rateValues[pid]=val;
+      var starsEl=$("stars-"+pid);
+      starsEl.querySelectorAll(".star").forEach(function(s){
+        var sv=parseInt(s.dataset.val);
+        s.textContent=sv<=val?"⭐":"☆";
+        s.classList.toggle("on",sv<=val);
+      });
+    });
+  });
+}
+
+$("rate-submit-btn").addEventListener("click",function(){
+  if(!Object.keys(rateValues).length){ $("rate-toast").textContent="قيّم لاعب واحد على الأقل."; return; }
+  Object.keys(rateValues).forEach(function(pid){
+    var pl=db.find(function(p){return p.id===pid}); if(!pl) return;
+    var newScore=rateValues[pid]*2; // 1 نجمة=2، 5 نجوم=10
+    // متوسط مرجّح — التقييم الجديد وزنه 30%
+    pl.rating=Math.round((pl.rating*0.7 + newScore*0.3)*100)/100;
+  });
+  saveDB(); renderDB();
+  $("rate-toast").textContent="✅ اتحفظت تقييماتك — شكراً!";
+  $("rate-form").style.display="none";
+  currentRaterIdx=null; rateValues={};
+  renderRateWho();
+});
 
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
