@@ -696,6 +696,16 @@ var DEFAULT_DB=[
 
 var db=[], absent=[], hist={bench:{},together:{}};
 var editingId=null, last=null;
+var ADMIN_PASS="00000000";
+var isAdmin=false;
+
+function checkAdmin(){
+  if(isAdmin) return true;
+  var p=prompt("أدخل الباسورد عشان تعدل:");
+  if(p===ADMIN_PASS){ isAdmin=true; return true; }
+  alert("باسورد غلط.");
+  return false;
+}
 
 /* ============================================================
    GOOGLE SHEETS API
@@ -832,6 +842,7 @@ $("db-list").addEventListener("click",function(e){
 });
 
 function deletePlayer(id){
+  if(!checkAdmin()) return;
   db=db.filter(function(p){return p.id!==id});
   absent=absent.filter(function(x){return x!==id});
   saveDB(); saveAbsent(); renderDB();
@@ -842,6 +853,7 @@ $("add-player-btn").addEventListener("click", addPlayer);
 $("new-name").addEventListener("keydown",function(e){if(e.key==="Enter") addPlayer();});
 
 function addPlayer(){
+  if(!checkAdmin()) return;
   var name=$("new-name").value.trim();
   if(!name){ $("new-name").focus(); return; }
   var rating=parseFloat($("new-rating").value)||7;
@@ -855,6 +867,7 @@ function addPlayer(){
 
 /* edit modal */
 function openEdit(id){
+  if(!checkAdmin()) return;
   var pl=db.find(function(p){return p.id===id}); if(!pl) return;
   editingId=id;
   $("edit-name").value=pl.name;
