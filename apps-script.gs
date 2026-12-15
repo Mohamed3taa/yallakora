@@ -189,6 +189,7 @@ function updateGoals(ss, matchId, goals) {
   return { ok: false, error: "not found" };
 }
 
+function clearMatches(ss) {
   var sheet = ss.getSheetByName("matches");
   sheet.clearContents();
   return { ok: true };
