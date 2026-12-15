@@ -207,7 +207,11 @@ button:active{transform:scale(.96)}
   width:52px;height:52px;border-radius:50%;
   object-fit:cover;flex-shrink:0;
   border:2px solid var(--line);
+  cursor:pointer;
+  transition:transform .15s,box-shadow .15s;
 }
+.pl-photo:hover{transform:scale(1.08);box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.pl-photo:active{transform:scale(.95)}
 .pl-rank-placeholder{width:52px;height:52px;flex-shrink:0}
 .pl-info{flex:1;min-width:0}
 .pl-name{font-weight:700;font-size:.95rem}
@@ -609,6 +613,15 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 
 
 
+<!-- ========== MODAL: PHOTO LIGHTBOX ========== -->
+<div class="modal-bg" id="photo-modal" hidden>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:14px;max-width:340px;width:100%">
+    <img id="photo-modal-img" src="" alt="" style="width:100%;border-radius:18px;box-shadow:0 8px 40px rgba(0,0,0,.6);display:block">
+    <p id="photo-modal-name" style="color:#fff;font-weight:700;font-size:1.2rem;font-family:Cairo,sans-serif;text-shadow:0 2px 8px rgba(0,0,0,.5)"></p>
+    <button class="btn-ghost" id="photo-modal-close" style="color:#fff;border-color:rgba(255,255,255,.4);min-width:120px">إغلاق</button>
+  </div>
+</div>
+
 <!-- ========== MODAL: SAVE RESULT ========== -->
 <div class="modal-bg" id="result-modal" hidden>
   <div class="modal pop">
@@ -795,6 +808,16 @@ function normalizePhotoUrl(url){
   return url;
 }
 
+/* Lightbox */
+window.showPhoto=function(src,name){
+  $("photo-modal-img").src=src;
+  $("photo-modal-name").textContent=name;
+  $("photo-modal").hidden=false;
+  lockScroll();
+};
+$("photo-modal-close").addEventListener("click",function(){ $("photo-modal").hidden=true; unlockScroll(); });
+$("photo-modal").addEventListener("click",function(e){ if(e.target===$("photo-modal")){ $("photo-modal").hidden=true; unlockScroll(); } });
+
 function uid(){ return "p"+Date.now()+Math.floor(Math.random()*1000); }
 
 
@@ -849,7 +872,7 @@ function renderDB(){
     item.innerHTML=
       '<div class="pl-rank">'+(idx+1)+'</div>'+
       (pl.photo
-        ? '<img src="'+esc(pl.photo)+'" class="pl-photo" onerror="this.onerror=null;this.src=\'\';this.className=\'pl-rank-placeholder\'">'
+        ? '<img src="'+esc(pl.photo)+'" class="pl-photo" onclick="showPhoto(\''+esc(pl.photo)+'\',\''+esc(pl.name)+'\')" onerror="this.onerror=null;this.src=\'\';this.className=\'pl-rank-placeholder\'">'
         : '<div class="pl-rank-placeholder"></div>')+
       '<div class="pl-info">'+
         '<div class="pl-name">'+esc(pl.name)+'</div>'+
