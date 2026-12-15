@@ -320,13 +320,16 @@ label.opt input{width:20px;height:20px;accent-color:var(--pitch);cursor:pointer;
 /* ===== MODAL ===== */
 .modal-bg{
   position:fixed;inset:0;background:rgba(0,0,0,.58);backdrop-filter:blur(5px);
-  display:flex;align-items:center;justify-content:center;z-index:100;padding:14px;
+  display:flex;align-items:flex-start;justify-content:center;z-index:100;padding:14px;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
 }
 .modal-bg[hidden]{display:none}
 .modal{
   background:var(--surface);border-radius:20px;padding:22px;
   width:100%;max-width:400px;display:flex;flex-direction:column;gap:13px;
-  box-shadow:var(--shadow-lg);max-height:90vh;overflow-y:auto;
+  box-shadow:var(--shadow-lg);
+  margin:auto;
 }
 .modal h2{font-family:"Lalezar","Cairo",sans-serif;font-weight:400;font-size:1.4rem}
 .modal .fi{display:flex;flex-direction:column;gap:5px}
@@ -762,6 +765,10 @@ function setLoading(on){
   if(el) el.style.display=on?"block":"none";
 }
 
+/* منع scroll الـ body لما modal مفتوح */
+function lockScroll(){ document.body.style.overflow="hidden"; }
+function unlockScroll(){ document.body.style.overflow=""; }
+
 /* ============================================================
    TABS
 ============================================================ */
@@ -857,10 +864,11 @@ function openEdit(id){
   $("edit-rating2").value=pl.rating2!=null?pl.rating2:"";
   $("edit-note").value=pl.note||"";
   $("edit-modal").hidden=false;
+  lockScroll();
   $("edit-name").focus();
 }
-$("edit-cancel-btn").addEventListener("click",function(){ $("edit-modal").hidden=true; });
-$("edit-modal").addEventListener("click",function(e){ if(e.target===$("edit-modal")) $("edit-modal").hidden=true; });
+$("edit-cancel-btn").addEventListener("click",function(){ $("edit-modal").hidden=true; unlockScroll(); });
+$("edit-modal").addEventListener("click",function(e){ if(e.target===$("edit-modal")){ $("edit-modal").hidden=true; unlockScroll(); } });
 $("edit-save-btn").addEventListener("click",function(){
   var pl=db.find(function(p){return p.id===editingId}); if(!pl) return;
   pl.name=$("edit-name").value.trim()||pl.name;
@@ -871,6 +879,7 @@ $("edit-save-btn").addEventListener("click",function(){
   pl.note=$("edit-note").value.trim();
   saveDB(); renderDB();
   $("edit-modal").hidden=true;
+  unlockScroll();
 });
 
 /* ============================================================
@@ -1134,11 +1143,12 @@ function openResultModal(){
   $("rm-team-b").textContent="🔵 التاني";
   $("rm-score-a").value=0; $("rm-score-b").value=0;
   $("result-modal").hidden=false;
+  lockScroll();
   $("rm-score-a").focus();
 }
 $("save-result-btn").addEventListener("click", openResultModal);
-$("rm-cancel-btn").addEventListener("click",function(){ $("result-modal").hidden=true; });
-$("result-modal").addEventListener("click",function(e){ if(e.target===$("result-modal")) $("result-modal").hidden=true; });
+$("rm-cancel-btn").addEventListener("click",function(){ $("result-modal").hidden=true; unlockScroll(); });
+$("result-modal").addEventListener("click",function(e){ if(e.target===$("result-modal")){ $("result-modal").hidden=true; unlockScroll(); } });
 
 $("rm-save-btn").addEventListener("click",function(){
   if(!last) return;
@@ -1153,6 +1163,7 @@ $("rm-save-btn").addEventListener("click",function(){
   });
   saveMatches();
   $("result-modal").hidden=true;
+  unlockScroll();
   $("toast").textContent="✅ اتسجلت النتيجة "+sA+"-"+sB;
   renderMatches();
 });
