@@ -34,6 +34,7 @@ function doPost(e) {
     if (action === "deleteMatch")  return respond(deleteMatch(ss, data.id));
     if (action === "clearMatches") return respond(clearMatches(ss));
     if (action === "updateMotm")   return respond(updateMotm(ss, data.matchId, data.votes, data.motm));
+    if (action === "updateGoals")  return respond(updateGoals(ss, data.matchId, data.goals));
     return respond({ error: "unknown action: " + action });
   } catch(err) {
     return respond({ error: err.toString() });
@@ -120,13 +121,14 @@ function getMatches(ss) {
   var sheet = ss.getSheetByName("matches");
   var lastRow = sheet.getLastRow();
   if (!lastRow) return { matches: [] };
-  var rows = sheet.getRange(1, 1, lastRow, 8).getValues();
+  var rows = sheet.getRange(1, 1, lastRow, 9).getValues();
   var matches = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
     if (!r[0]) continue;
-    var votes={};
+    var votes={}, goals={};
     try{ if(r[6]) votes=JSON.parse(r[6]); }catch(e){}
+    try{ if(r[8]) goals=JSON.parse(r[8]); }catch(e){}
     matches.push({
       id:     String(r[0]),
       date:   String(r[1]),
@@ -135,7 +137,8 @@ function getMatches(ss) {
       scoreA: parseInt(r[4]) || 0,
       scoreB: parseInt(r[5]) || 0,
       votes:  votes,
-      motm:   String(r[7]||"")
+      motm:   String(r[7]||""),
+      goals:  goals
     });
   }
   return { matches: matches };
@@ -172,7 +175,20 @@ function deleteMatch(ss, id) {
   return { ok: false, error: "not found" };
 }
 
-function clearMatches(ss) {
+function updateGoals(ss, matchId, goals) {
+  var sheet = ss.getSheetByName("matches");
+  var lastRow = sheet.getLastRow();
+  if (!lastRow) return { ok: false };
+  var ids = sheet.getRange(1, 1, lastRow, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(matchId)) {
+      sheet.getRange(i+1, 9).setValue(JSON.stringify(goals||{}));
+      return { ok: true };
+    }
+  }
+  return { ok: false, error: "not found" };
+}
+
   var sheet = ss.getSheetByName("matches");
   sheet.clearContents();
   return { ok: true };

@@ -487,6 +487,15 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 .star:active{transform:scale(.85)}
 .star.on{filter:drop-shadow(0 0 4px rgba(251,191,36,.6))}
 
+/* ===== GOALS ===== */
+.goal-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:10px}
+.goal-count{font-family:"Lalezar","Cairo",sans-serif;font-size:1.3rem;color:var(--pitch);min-width:28px;text-align:center;flex-shrink:0}
+.goal-btns{display:flex;gap:5px;flex-shrink:0}
+.goal-btn{width:34px;height:34px;border-radius:50%;font-size:1.1rem;font-weight:900;min-height:34px;padding:0;display:flex;align-items:center;justify-content:center}
+.scorer-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.scorer-row:last-child{border-bottom:0}
+.scorer-goals{font-family:"Lalezar","Cairo",sans-serif;font-size:1.3rem;color:var(--pitch);min-width:36px;text-align:center}
+
 /* ===== MOTM ===== */
 .motm-player{background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s;margin-bottom:7px}
 .motm-player:hover,.motm-player.selected{border-color:var(--pitch);box-shadow:0 0 0 2px rgba(34,160,90,.2)}
@@ -632,6 +641,13 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 <div class="page" id="page-league">
 
   <div class="card" style="margin-top:16px">
+    <div class="card-title">🥅 الهدافين</div>
+    <div id="scorers-list">
+      <p class="hint" style="text-align:center;padding:8px 0">لسه ما فيش أهداف مسجلة.</p>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="card-title">المباريات المسجلة</div>
     <div id="matches-list"></div>
     <p id="matches-empty" class="hint" style="text-align:center;padding:16px 0;display:none">
@@ -645,6 +661,20 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 </div>
 
 
+
+<!-- ========== MODAL: GOALS ========== -->
+<div class="modal-bg" id="goals-modal" hidden>
+  <div class="modal pop">
+    <h2>🥅 مين سجل الأهداف؟</h2>
+    <p class="hint">اضغط + جنب اسم اللاعب عشان تضيف جون ليه.</p>
+    <div id="goals-list" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:7px"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-green" id="goals-save-btn" type="button" style="flex:1">💾 حفظ</button>
+      <button class="btn-ghost" id="goals-skip-btn" type="button" style="flex:1">تخطي</button>
+    </div>
+    <p class="toast" id="goals-toast" role="status" style="text-align:center"></p>
+  </div>
+</div>
 
 <!-- ========== MODAL: MOTM ========== -->
 <div class="modal-bg" id="motm-modal" hidden>
@@ -893,7 +923,7 @@ window.showTab=function(tab){
   $("page-"+tab).classList.add("active");
   $("tab-"+tab).classList.add("active");
   if(tab==="match") renderChips();
-  if(tab==="league"){ renderMatches(); }
+  if(tab==="league"){ renderMatches(); renderScorers(); }
   if(tab==="rate"){ renderRateWho(); }
 };
 
@@ -1291,8 +1321,8 @@ $("rm-save-btn").addEventListener("click",function(){
   unlockScroll();
   $("toast").textContent="✅ اتسجلت النتيجة "+sA+"-"+sB;
   renderMatches();
-  // افتح تصويت رجل المباراة
-  openMotmModal(matches[0]);
+  // افتح تسجيل الأهداف أولاً
+  openGoalsModal(matches[0]);
 });
 
 function renderMatches(){
@@ -1462,6 +1492,104 @@ $("img-btn").addEventListener("click",function(){
   }
 });
 
+
+/* ============================================================
+   GOALS SYSTEM
+============================================================ */
+var goalsCurrentMatch=null;
+var goalsValues={};  // {playerId: عدد الأهداف}
+
+function openGoalsModal(m){
+  goalsCurrentMatch=m;
+  goalsValues={};
+  var allPlayers=m.teamA.concat(m.teamB);
+  var container=$("goals-list"); container.innerHTML="";
+  allPlayers.forEach(function(id){
+    var pl=db.find(function(p){return p.id===id});
+    var name=pl?pl.name:id;
+    var photo=pl&&pl.photo?pl.photo:"";
+    goalsValues[id]=0;
+    var row=document.createElement("div");
+    row.className="goal-row";
+    row.innerHTML=
+      (photo?'<img src="'+esc(photo)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--line);flex-shrink:0">':'')+
+      '<div class="pl-info"><div class="pl-name">'+esc(name)+'</div></div>'+
+      '<div class="goal-btns">'+
+        '<button class="btn-red goal-btn" data-gid="'+id+'" data-action="minus">−</button>'+
+        '<span class="goal-count" id="gc-'+id+'">0</span>'+
+        '<button class="btn-green goal-btn" data-gid="'+id+'" data-action="plus">+</button>'+
+      '</div>';
+    container.appendChild(row);
+  });
+  container.querySelectorAll("[data-gid]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var id=btn.dataset.gid, action=btn.dataset.action;
+      if(action==="plus") goalsValues[id]=(goalsValues[id]||0)+1;
+      if(action==="minus") goalsValues[id]=Math.max(0,(goalsValues[id]||0)-1);
+      $("gc-"+id).textContent=goalsValues[id];
+    });
+  });
+  $("goals-toast").textContent="";
+  $("goals-modal").hidden=false;
+  lockScroll();
+}
+
+$("goals-save-btn").addEventListener("click",function(){
+  var m=goalsCurrentMatch; if(!m) return;
+  // احفظ الأهداف في الماتش
+  m.goals=goalsValues;
+  apiPost({action:"updateGoals", matchId:m.id, goals:goalsValues});
+  renderMatches();
+  renderScorers();
+  $("goals-modal").hidden=false;
+  $("goals-toast").textContent="✅ اتحفظت الأهداف!";
+  setTimeout(function(){
+    $("goals-modal").hidden=true;
+    unlockScroll();
+    goalsCurrentMatch=null;
+    // افتح تصويت رجل المباراة
+    openMotmModal(m);
+  },1000);
+});
+
+$("goals-skip-btn").addEventListener("click",function(){
+  $("goals-modal").hidden=true;
+  unlockScroll();
+  if(goalsCurrentMatch) openMotmModal(goalsCurrentMatch);
+  goalsCurrentMatch=null;
+});
+
+function renderScorers(){
+  var wrap=$("scorers-list");
+  // اجمع الأهداف من كل الماتشات
+  var totals={};
+  matches.forEach(function(m){
+    if(!m.goals) return;
+    Object.keys(m.goals).forEach(function(id){
+      var g=parseInt(m.goals[id])||0;
+      if(g>0) totals[id]=(totals[id]||0)+g;
+    });
+  });
+  var entries=Object.keys(totals).filter(function(id){return totals[id]>0});
+  if(!entries.length){
+    wrap.innerHTML='<p class="hint" style="text-align:center;padding:8px 0">لسه ما فيش أهداف مسجلة.</p>';
+    return;
+  }
+  entries.sort(function(a,b){return totals[b]-totals[a]});
+  var html="";
+  entries.forEach(function(id,i){
+    var pl=db.find(function(p){return p.id===id});
+    var name=pl?pl.name:id;
+    var photo=pl&&pl.photo?pl.photo:"";
+    var medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":"";
+    html+='<div class="scorer-row">'+
+      (photo?'<img src="'+esc(photo)+'" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0">':'')+
+      '<div class="pl-info"><div class="pl-name">'+medal+' '+esc(name)+'</div></div>'+
+      '<span class="scorer-goals">⚽ '+totals[id]+'</span>'+
+    '</div>';
+  });
+  wrap.innerHTML=html;
+}
 
 /* ============================================================
    MAN OF THE MATCH (MOTM)
