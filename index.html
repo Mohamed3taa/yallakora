@@ -203,6 +203,11 @@ button:active{transform:scale(.96)}
   color:#e8f7ee;font-weight:900;font-size:.8rem;
   display:flex;align-items:center;justify-content:center;flex-shrink:0;
 }
+.pl-photo{
+  width:38px;height:38px;border-radius:50%;
+  object-fit:cover;flex-shrink:0;
+  border:2px solid var(--line);
+}
 .pl-info{flex:1;min-width:0}
 .pl-name{font-weight:700;font-size:.95rem}
 .pl-meta{color:var(--muted);font-size:.8rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -664,6 +669,10 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
       <label for="edit-note">ملاحظة</label>
       <input id="edit-note" type="text" placeholder="سريع، ركلة قوية، قايد...">
     </div>
+    <div class="fi">
+      <label for="edit-photo">رابط صورة اللاعب (اختياري)</label>
+      <input id="edit-photo" type="url" placeholder="https://...">
+    </div>
     <div class="row">
       <button class="btn-green" id="edit-save-btn" type="button" style="flex:1">حفظ</button>
       <button class="btn-ghost" id="edit-cancel-btn" type="button" style="flex:1">إلغاء</button>
@@ -830,6 +839,9 @@ function renderDB(){
 
     item.innerHTML=
       '<div class="pl-rank">'+(idx+1)+'</div>'+
+      (pl.photo
+        ? '<img src="'+esc(pl.photo)+'" class="pl-photo" onerror="this.style.display=\'none\'">'
+        : '<div class="pl-rank-placeholder"></div>')+
       '<div class="pl-info">'+
         '<div class="pl-name">'+esc(pl.name)+'</div>'+
         '<div class="pl-meta">'+posHtml+
@@ -887,6 +899,7 @@ function openEdit(id){
   $("edit-pos2").value=pl.pos2||"";
   $("edit-rating2").value=pl.rating2!=null?pl.rating2:"";
   $("edit-note").value=pl.note||"";
+  $("edit-photo").value=pl.photo||"";
   $("edit-modal").hidden=false;
   lockScroll();
   $("edit-name").focus();
@@ -901,6 +914,7 @@ $("edit-save-btn").addEventListener("click",function(){
   pl.pos2=$("edit-pos2").value||"";
   pl.rating2=$("edit-rating2").value!=""?parseFloat($("edit-rating2").value):null;
   pl.note=$("edit-note").value.trim();
+  pl.photo=$("edit-photo").value.trim();
   saveDB(); renderDB();
   $("edit-modal").hidden=true;
   unlockScroll();
