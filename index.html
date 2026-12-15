@@ -756,9 +756,20 @@ function loadStorage(){
 }
 
 function saveDB(){
-  apiPost({action:"savePlayers", players:db});
-  // cache محلي للسرعة
+  // حفظ cache محلي فوراً
   try{localStorage.setItem("snb-db-cache",JSON.stringify(db))}catch(e){}
+  // رفع للـ Sheet مع تأكيد
+  apiPost({action:"savePlayers", players:db}, function(res){
+    if(!res || res.error){
+      console.error("saveDB failed:", res);
+      // retry مرة واحدة تانية بعد ثانيتين
+      setTimeout(function(){
+        apiPost({action:"savePlayers", players:db}, function(res2){
+          if(!res2 || res2.error) console.error("saveDB retry failed:", res2);
+        });
+      }, 2000);
+    }
+  });
 }
 function saveAbsent(){
   apiPost({action:"saveAbsent", absent:absent});
