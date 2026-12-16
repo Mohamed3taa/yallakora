@@ -857,15 +857,19 @@ function apiPost(data, cb){
   fetch(API, {
     method: "POST",
     redirect: "follow",
-    headers: { "Content-Type": "text/plain" }, // Apps Script لا يقبل application/json مباشرة
+    headers: { "Content-Type": "text/plain" },
     body: JSON.stringify(data)
   })
   .then(function(r){ return r.text(); })
   .then(function(txt){
-    try{ var res=JSON.parse(txt); if(cb) cb(res); }
-    catch(e){ console.error("apiPost parse error", txt); if(cb) cb({}); }
+    try{
+      var res=JSON.parse(txt);
+      console.log("apiPost ok", data.action, res);
+      if(cb) cb(res);
+    }
+    catch(e){ console.error("apiPost parse error", data.action, txt); if(cb) cb({}); }
   })
-  .catch(function(e){ console.error("apiPost error", e); if(cb) cb({}); });
+  .catch(function(e){ console.error("apiPost error", data.action, e); if(cb) cb({}); });
 }
 
 /* ============================================================
@@ -903,6 +907,19 @@ function saveAbsent(){
 function saveHist(){ try{localStorage.setItem("snb-hist",JSON.stringify(hist))}catch(e){} }
 function saveApart(){ try{localStorage.setItem("snb-apart",$("apart").value)}catch(e){} }
 function saveSize(){ try{localStorage.setItem("snb-size",$("size").value)}catch(e){} }
+function saveSplitToSheet(splitData){
+  // بنستخدم GET مع encode عشان نتجنب CORS في بعض المتصفحات
+  var encoded=encodeURIComponent(JSON.stringify(splitData));
+  apiGet("saveCurrentSplit&data="+encoded, function(res){
+    console.log("saveSplit result:", res);
+  });
+}
+
+function clearSplitFromSheet(){
+  apiGet("clearCurrentSplit", function(res){
+    console.log("clearSplit result:", res);
+  });
+}
 
 function normalizePhotoUrl(url){
   if(!url) return "";
@@ -1223,7 +1240,7 @@ function doSplit(){
 
   last={A:bestA,B:bestB,S:subsPool,saved:false};
   // احفظ في الـ Sheet عشان كل الناس يشوفوا نفس التقسيمة
-  apiPost({action:"saveCurrentSplit", split:last});
+  saveSplitToSheet(last);
   try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
   $("save-result-wrap").style.display="block";
@@ -1285,7 +1302,7 @@ function movePlayer(pid, toTeam){
   if(toTeam==="a") last.A.push(pid);
   else if(toTeam==="b") last.B.push(pid);
   // احفظ التعديل في الـ Sheet وlocal
-  apiPost({action:"saveCurrentSplit", split:last});
+  saveSplitToSheet(last);
   try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
 }
@@ -1312,7 +1329,7 @@ function record(){
   });
   saveHist();
   // امسح التقسيمة من الـ Sheet وlocal بعد تسجيل النتيجة
-  apiPost({action:"clearCurrentSplit"});
+  clearSplitFromSheet();
   try{localStorage.removeItem("snb-last")}catch(e){}
   $("toast").textContent="اتسجلت التقسيمة.";
 }

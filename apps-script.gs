@@ -18,6 +18,8 @@ function doGet(e) {
     if (action === "getAbsent")  return respond(getAbsent(ss));
     if (action === "getMatches") return respond(getMatches(ss));
     if (action === "getCurrentSplit") return respond(getCurrentSplit(ss));
+    if (action === "saveCurrentSplit") return respond(saveCurrentSplit(ss, JSON.parse(decodeURIComponent(e.parameter.data||"{}"))));
+    if (action === "clearCurrentSplit") return respond(clearCurrentSplit(ss));
     return respond({ error: "unknown action: " + action });
   } catch(err) {
     return respond({ error: err.toString() });
