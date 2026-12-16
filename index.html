@@ -487,6 +487,23 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 .star:active{transform:scale(.85)}
 .star.on{filter:drop-shadow(0 0 4px rgba(251,191,36,.6))}
 
+/* ===== EDIT TEAMS MODE ===== */
+.team.edit-mode li{cursor:pointer;border-radius:8px;padding:6px 8px;margin:2px 0;transition:background .15s}
+.team.a.edit-mode li:hover{background:rgba(255,255,255,.2)}
+.team.b.edit-mode li:hover{background:rgba(255,255,255,.2)}
+.team li .move-btn{
+  margin-right:auto;flex-shrink:0;
+  background:rgba(255,255,255,.25);border:0;border-radius:999px;
+  color:#fff;font-size:.75rem;font-weight:700;padding:2px 8px;min-height:0;
+  cursor:pointer;display:none;
+}
+.team.edit-mode li .move-btn{display:inline-block}
+.edit-mode-hint{
+  text-align:center;font-size:.82rem;color:var(--muted);
+  margin:6px 0;font-weight:600;display:none;
+}
+.edit-mode-hint.visible{display:block}
+
 /* ===== GOALS ===== */
 .goal-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 13px;display:flex;align-items:center;gap:10px}
 .goal-count{font-family:"Lalezar","Cairo",sans-serif;font-size:1.3rem;color:var(--pitch);min-width:28px;text-align:center;flex-shrink:0}
@@ -599,9 +616,11 @@ textarea.small{width:100%;min-height:60px;resize:vertical}
 
   <section id="result" hidden>
     <p class="result-title">🏆 الفرق</p>
+    <p class="edit-mode-hint" id="edit-mode-hint">اضغط على "←" عشان تنقل لاعب للفريق التاني</p>
     <div class="teams" id="teams"></div>
     <div class="row">
       <button class="btn-ghost" id="again-btn" type="button">🔀 اخلط تاني</button>
+      <button class="btn-ghost" id="edit-teams-btn" type="button">✏️ عدّل</button>
       <button class="btn-ghost" id="copy-btn" type="button">📋 انسخ</button>
       <button class="btn-wa" id="share-btn" type="button">واتساب</button>
       <button class="btn-ghost" id="img-btn" type="button">🖼️ صورة</button>
@@ -1211,21 +1230,66 @@ function idToName(id){
   var pl=db.find(function(p){return p.id===id});
   return pl?pl.name:id;
 }
+var editTeamsMode=false;
+
 function renderResult(){
   var html="";
-  [["a","الفريق الأول 🟠",last.A],["b","الفريق التاني 🔵",last.B]].forEach(function(t){
-    html+='<div class="team '+t[0]+' pop">'+
-      '<h2>'+t[1]+'<br><small style="font-size:.75rem;opacity:.7;font-family:Cairo,sans-serif">'+t[2].length+' لاعبين</small></h2>'+
-      '<ul>'+t[2].map(function(id){return "<li>"+esc(idToName(id))+"</li>"}).join("")+"</ul></div>";
+  [["a","الفريق الأول 🟠",last.A,"b"],["b","الفريق التاني 🔵",last.B,"a"]].forEach(function(t){
+    var cls=t[0], label=t[1], ids=t[2], otherTeam=t[3];
+    var editCls=editTeamsMode?" edit-mode":"";
+    html+='<div class="team '+cls+editCls+' pop">'+
+      '<h2>'+label+'<br><small style="font-size:.75rem;opacity:.7;font-family:Cairo,sans-serif">'+ids.length+' لاعبين</small></h2>'+
+      '<ul>'+ids.map(function(id){
+        return '<li>'+
+          '<span class="move-btn" data-pid="'+id+'" data-to="'+otherTeam+'">'+(otherTeam==="b"?"← 🔵":"🟠 →")+'</span>'+
+          esc(idToName(id))+
+        '</li>';
+      }).join("")+'</ul></div>';
   });
   if(last.S.length){
     html+='<div class="subs-box pop"><h2>🔄 البدلاء ('+last.S.length+')</h2><p>بيبدلوا مع الفريقين</p><ul>'+
-      last.S.map(function(id){return "<li>"+esc(idToName(id))+"</li>"}).join("")+"</ul></div>";
+      last.S.map(function(id){
+        return '<li>'+esc(idToName(id))+
+          (editTeamsMode?
+            ' <span class="move-btn" style="display:inline-block;background:rgba(0,0,0,.12);color:var(--text)" data-pid="'+id+'" data-to="a">← أول</span>'+
+            ' <span class="move-btn" style="display:inline-block;background:rgba(0,0,0,.12);color:var(--text)" data-pid="'+id+'" data-to="b">← تاني</span>'
+            :'')+
+        '</li>';
+      }).join("")+'</ul></div>';
   }
   $("teams").innerHTML=html;
+
+  // event delegation لأزرار النقل
+  $("teams").querySelectorAll(".move-btn").forEach(function(btn){
+    btn.addEventListener("click",function(e){
+      e.stopPropagation();
+      var pid=btn.dataset.pid, to=btn.dataset.to;
+      movePlayer(pid, to);
+    });
+  });
+
   $("result").hidden=false;
+  $("edit-mode-hint").classList.toggle("visible", editTeamsMode);
   $("result").scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"nearest"});
 }
+
+function movePlayer(pid, toTeam){
+  // شيله من كل الفرق الأول
+  last.A=last.A.filter(function(id){return id!==pid});
+  last.B=last.B.filter(function(id){return id!==pid});
+  last.S=last.S.filter(function(id){return id!==pid});
+  // حطه في الفريق المطلوب
+  if(toTeam==="a") last.A.push(pid);
+  else if(toTeam==="b") last.B.push(pid);
+  renderResult();
+}
+
+$("edit-teams-btn").addEventListener("click",function(){
+  editTeamsMode=!editTeamsMode;
+  $("edit-teams-btn").textContent=editTeamsMode?"✅ خلاص":"✏️ عدّل";
+  $("edit-teams-btn").className=editTeamsMode?"btn-green":"btn-ghost";
+  renderResult();
+});
 function asText(){
   function list(ids){return ids.map(function(id){return "- "+idToName(id)}).join("\n")}
   return "الفريق الأول:\n"+list(last.A)+"\n\nالفريق التاني:\n"+list(last.B)+
