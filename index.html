@@ -908,17 +908,31 @@ function saveHist(){ try{localStorage.setItem("snb-hist",JSON.stringify(hist))}c
 function saveApart(){ try{localStorage.setItem("snb-apart",$("apart").value)}catch(e){} }
 function saveSize(){ try{localStorage.setItem("snb-size",$("size").value)}catch(e){} }
 function saveSplitToSheet(splitData){
-  // بنستخدم GET مع encode عشان نتجنب CORS في بعض المتصفحات
-  var encoded=encodeURIComponent(JSON.stringify(splitData));
-  apiGet("saveCurrentSplit&data="+encoded, function(res){
-    console.log("saveSplit result:", res);
-  });
+  // نستخدم POST مع no-cors mode
+  var body=JSON.stringify({action:"saveCurrentSplit", split:splitData});
+  fetch(API, {
+    method:"POST",
+    mode:"no-cors",
+    headers:{"Content-Type":"text/plain"},
+    body:body
+  }).then(function(){
+    console.log("saveSplit sent");
+    // تأكيد بقراءة الـ Sheet بعد ثانيتين
+    setTimeout(function(){
+      apiGet("getCurrentSplit",function(r){
+        console.log("saveSplit verify:", r.split?"OK":"EMPTY");
+      });
+    },2000);
+  }).catch(function(e){ console.error("saveSplit error",e); });
 }
 
 function clearSplitFromSheet(){
-  apiGet("clearCurrentSplit", function(res){
-    console.log("clearSplit result:", res);
-  });
+  fetch(API, {
+    method:"POST",
+    mode:"no-cors",
+    headers:{"Content-Type":"text/plain"},
+    body:JSON.stringify({action:"clearCurrentSplit"})
+  }).catch(function(e){ console.error("clearSplit error",e); });
 }
 
 function normalizePhotoUrl(url){
