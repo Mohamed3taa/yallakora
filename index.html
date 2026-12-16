@@ -1744,7 +1744,17 @@ $("rate-start-btn").addEventListener("click",function(){
 
   currentRaterIdx=idx;
   rateValues={};
-  $("rate-rater-name").textContent="أنت: "+db[idx].name+" — قيّم التانيين";
+  // فحص إن اللاعب ده لعب في آخر ماتش
+  var lastMatch=matches[0];
+  var eligibleIds=lastMatch ? lastMatch.teamA.concat(lastMatch.teamB) : [];
+  var raterPl=db[idx];
+  if(eligibleIds.length && eligibleIds.indexOf(raterPl.id)<0){
+    $("rate-toast").textContent="⚠️ "+raterPl.name+" ما لعبش في الماتش الأخير — مش ممكن يقيّم.";
+    $("rate-form").style.display="none";
+    currentRaterIdx=null;
+    return;
+  }
+  $("rate-rater-name").textContent="أنت: "+raterPl.name+" — قيّم اللاعبين اللي لعبوا معاك";
   $("rate-toast").textContent="";
   renderRateForm();
   $("rate-form").style.display="block";
@@ -1752,8 +1762,27 @@ $("rate-start-btn").addEventListener("click",function(){
 
 function renderRateForm(){
   var list=$("rate-list"); list.innerHTML="";
-  db.forEach(function(pl,i){
-    if(i===currentRaterIdx) return;
+
+  // بس اللاعبين اللي لعبوا في آخر ماتش
+  var lastMatch=matches[0];
+  var eligibleIds=lastMatch ? lastMatch.teamA.concat(lastMatch.teamB) : [];
+
+  if(!eligibleIds.length){
+    list.innerHTML='<p class="hint" style="text-align:center;padding:16px 0">مفيش ماتش مسجل — سجّل ماتش الأول عشان تقدر تقيّم.</p>';
+    return;
+  }
+
+  var raterPl=db[currentRaterIdx];
+  var playersToRate=db.filter(function(pl,i){
+    return i!==currentRaterIdx && eligibleIds.indexOf(pl.id)>-1;
+  });
+
+  if(!playersToRate.length){
+    list.innerHTML='<p class="hint" style="text-align:center;padding:16px 0">مفيش لاعبين تانيين لعبوا في الماتش ده.</p>';
+    return;
+  }
+
+  playersToRate.forEach(function(pl){
     var row=document.createElement("div");
     row.className="star-row";
     var starsHtml="";
