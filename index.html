@@ -1222,6 +1222,8 @@ function doSplit(){
   for(var pass=0;pass<10;pass++){ if(!trySwap(bestA,bestB)) break; }
 
   last={A:bestA,B:bestB,S:subsPool,saved:false};
+  // احفظ التقسيمة عشان ما تختفيش بعد الـ refresh
+  try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
   $("save-result-wrap").style.display="block";
 }
@@ -1281,6 +1283,8 @@ function movePlayer(pid, toTeam){
   // حطه في الفريق المطلوب
   if(toTeam==="a") last.A.push(pid);
   else if(toTeam==="b") last.B.push(pid);
+  // احفظ التعديل
+  try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
 }
 
@@ -1305,6 +1309,8 @@ function record(){
     }
   });
   saveHist();
+  // امسح التقسيمة المحفوظة بعد تسجيل النتيجة
+  try{localStorage.removeItem("snb-last")}catch(e){}
   $("toast").textContent="اتسجلت التقسيمة.";
 }
 
@@ -1938,6 +1944,20 @@ apiGet("getPlayers", function(res){
   }
   // لو الـ Sheet رجع خطأ أو فاضي بس الـ cache موجود — نفضل على الـ cache (مش بنعمل حاجة)
   renderDB(); renderChips();
+
+  // استرجاع آخر تقسيمة لو موجودة
+  try{
+    var savedLast=localStorage.getItem("snb-last");
+    if(savedLast){
+      last=JSON.parse(savedLast);
+      if(last && last.A && last.A.length){
+        renderResult();
+        $("save-result-wrap").style.display="block";
+        // روح لتاب الماتش تلقائياً
+        showTab("match");
+      }
+    }
+  }catch(e){}
 
   // بعدين الغياب
   apiGet("getAbsent", function(res2){
