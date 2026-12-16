@@ -1222,7 +1222,8 @@ function doSplit(){
   for(var pass=0;pass<10;pass++){ if(!trySwap(bestA,bestB)) break; }
 
   last={A:bestA,B:bestB,S:subsPool,saved:false};
-  // احفظ التقسيمة عشان ما تختفيش بعد الـ refresh
+  // احفظ في الـ Sheet عشان كل الناس يشوفوا نفس التقسيمة
+  apiPost({action:"saveCurrentSplit", split:last});
   try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
   $("save-result-wrap").style.display="block";
@@ -1283,7 +1284,8 @@ function movePlayer(pid, toTeam){
   // حطه في الفريق المطلوب
   if(toTeam==="a") last.A.push(pid);
   else if(toTeam==="b") last.B.push(pid);
-  // احفظ التعديل
+  // احفظ التعديل في الـ Sheet وlocal
+  apiPost({action:"saveCurrentSplit", split:last});
   try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
   renderResult();
 }
@@ -1309,7 +1311,8 @@ function record(){
     }
   });
   saveHist();
-  // امسح التقسيمة المحفوظة بعد تسجيل النتيجة
+  // امسح التقسيمة من الـ Sheet وlocal بعد تسجيل النتيجة
+  apiPost({action:"clearCurrentSplit"});
   try{localStorage.removeItem("snb-last")}catch(e){}
   $("toast").textContent="اتسجلت التقسيمة.";
 }
@@ -1945,20 +1948,6 @@ apiGet("getPlayers", function(res){
   // لو الـ Sheet رجع خطأ أو فاضي بس الـ cache موجود — نفضل على الـ cache (مش بنعمل حاجة)
   renderDB(); renderChips();
 
-  // استرجاع آخر تقسيمة لو موجودة
-  try{
-    var savedLast=localStorage.getItem("snb-last");
-    if(savedLast){
-      last=JSON.parse(savedLast);
-      if(last && last.A && last.A.length){
-        renderResult();
-        $("save-result-wrap").style.display="block";
-        // روح لتاب الماتش تلقائياً
-        showTab("match");
-      }
-    }
-  }catch(e){}
-
   // بعدين الغياب
   apiGet("getAbsent", function(res2){
     if(res2.absent) absent=res2.absent;
@@ -1967,7 +1956,32 @@ apiGet("getPlayers", function(res){
     // بعدين المباريات
     apiGet("getMatches", function(res3){
       if(res3.matches) matches=res3.matches;
-      setLoading(false);
+
+      // بعدين التقسيمة الحالية
+      apiGet("getCurrentSplit", function(res4){
+        if(res4.split && res4.split.A && res4.split.A.length){
+          last=res4.split;
+          // حدّث الـ local cache
+          try{localStorage.setItem("snb-last",JSON.stringify(last))}catch(e){}
+          renderResult();
+          $("save-result-wrap").style.display="block";
+          showTab("match");
+        } else {
+          // جرب الـ local cache fallback
+          try{
+            var savedLast=localStorage.getItem("snb-last");
+            if(savedLast){
+              last=JSON.parse(savedLast);
+              if(last && last.A && last.A.length){
+                renderResult();
+                $("save-result-wrap").style.display="block";
+                showTab("match");
+              }
+            }
+          }catch(e){}
+        }
+        setLoading(false);
+      });
     });
   });
 });

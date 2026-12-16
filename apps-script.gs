@@ -17,6 +17,7 @@ function doGet(e) {
     if (action === "getPlayers") return respond(getPlayers(ss));
     if (action === "getAbsent")  return respond(getAbsent(ss));
     if (action === "getMatches") return respond(getMatches(ss));
+    if (action === "getCurrentSplit") return respond(getCurrentSplit(ss));
     return respond({ error: "unknown action: " + action });
   } catch(err) {
     return respond({ error: err.toString() });
@@ -35,6 +36,8 @@ function doPost(e) {
     if (action === "clearMatches") return respond(clearMatches(ss));
     if (action === "updateMotm")   return respond(updateMotm(ss, data.matchId, data.votes, data.motm));
     if (action === "updateGoals")  return respond(updateGoals(ss, data.matchId, data.goals));
+    if (action === "saveCurrentSplit")  return respond(saveCurrentSplit(ss, data.split));
+    if (action === "clearCurrentSplit") return respond(clearCurrentSplit(ss));
     return respond({ error: "unknown action: " + action });
   } catch(err) {
     return respond({ error: err.toString() });
@@ -209,4 +212,29 @@ function updateMotm(ss, matchId, votes, motm) {
     }
   }
   return { ok: false, error: "not found" };
+}
+
+/* ============================================================
+   CURRENT SPLIT — بيتحفظ في تبويب "split" في الـ Sheet
+============================================================ */
+function getCurrentSplit(ss) {
+  var sheet = ss.getSheetByName("split");
+  if (!sheet) return { split: null };
+  var val = sheet.getRange(1, 1).getValue();
+  if (!val) return { split: null };
+  try { return { split: JSON.parse(val) }; }
+  catch(e) { return { split: null }; }
+}
+
+function saveCurrentSplit(ss, split) {
+  var sheet = ss.getSheetByName("split");
+  if (!sheet) sheet = ss.insertSheet("split");
+  sheet.getRange(1, 1).setValue(JSON.stringify(split));
+  return { ok: true };
+}
+
+function clearCurrentSplit(ss) {
+  var sheet = ss.getSheetByName("split");
+  if (sheet) sheet.getRange(1, 1).clearContent();
+  return { ok: true };
 }
